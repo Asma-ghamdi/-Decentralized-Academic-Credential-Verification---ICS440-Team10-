@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify – Credential Registry</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="app-header"></header>
+
+  <main>
+    <h1>Verify a credential</h1>
+    <p class="lead">Enter a credential ID and the credential data to check it against the blockchain.</p>
+
+    <div class="card placeholder">
+      <!-- Member B: build this page here (tasks 5.5 and 5.6). -->
+      <p>Coming soon: verification form and credential history.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initLayout } from "./js/layout.js";
+
+    const state = await initLayout("verify");
+    // state.account, state.isInstitution, state.info are ready to use here.
+  </script>
+</body>
+</html>

@@ -1,8 +1,10 @@
-
+// frontend/js/hash.js
+// Shared salted-hashing module (Member A, task 4.4).
+// Implements docs/credential-format.md sections 3-5.
 // Used by BOTH the institution page (issue) and the verifier page (verify),
 // so the same data always gives the same hash.
 
-import { keccak256, toUtf8Bytes } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.min.js";
+import { keccak256, toUtf8Bytes } from "./ethers.js";
 
 // Fixed field order (credential-format.md section 4) - never change it.
 export const FIELD_ORDER = [

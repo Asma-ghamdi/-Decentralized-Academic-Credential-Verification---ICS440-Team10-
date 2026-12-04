@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Holder – Credential Registry</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="app-header"></header>
+
+  <main>
+    <h1>My credential</h1>
+    <p class="lead">See your credential's status and download it to share with verifiers.</p>
+
+    <div class="card placeholder">
+      <!-- Member B: build this page here (task 5.7). -->
+      <p>Coming soon: holder view and credential download.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initLayout } from "./js/layout.js";
+
+    const state = await initLayout("holder");
+    // state.account, state.isInstitution, state.info are ready to use here.
+  </script>
+</body>
+</html>
