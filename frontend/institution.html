@@ -14,17 +14,108 @@
     <h1>Institution</h1>
     <p class="lead">Issue and revoke academic credentials. Only the registrar's wallet can do this.</p>
 
-    <div class="card placeholder">
-      <!-- Member A: build this page here (tasks 4.7 and 4.8). -->
-      <p>Coming soon: issue and revoke forms.</p>
-    </div>
+    <!-- ===== Issue (Member A, task 4.7) ===== -->
+    <section class="card" id="issue-card">
+      <h2>Issue a credential</h2>
+
+      <div id="sample-row" hidden>
+        <label for="sample">Fill from sample data (optional)</label>
+        <select id="sample"><option value="">— choose a sample credential —</option></select>
+      </div>
+
+      <form id="issue-form" autocomplete="off">
+        <div class="row">
+          <div>
+            <label for="credentialID">Credential ID</label>
+            <input id="credentialID" placeholder="CRED-2026-001" required>
+          </div>
+          <div>
+            <label for="holder">Holder wallet address</label>
+            <input id="holder" class="mono" placeholder="0x…" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="studentName">Student name</label>
+            <input id="studentName" placeholder="Sara Ahmed" required>
+          </div>
+          <div>
+            <label for="studentID">Student ID</label>
+            <input id="studentID" placeholder="DEMO-001" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="degree">Degree</label>
+            <input id="degree" list="degrees" value="Bachelor of Science" required>
+            <datalist id="degrees">
+              <option value="Bachelor of Science">
+              <option value="Master of Science">
+              <option value="Doctor of Philosophy">
+            </datalist>
+          </div>
+          <div>
+            <label for="program">Program</label>
+            <select id="program" required>
+              <option>Computer Engineering</option>
+              <option>Information Systems</option>
+              <option>Electrical Engineering</option>
+              <option>Software Engineering</option>
+              <option>Computer Science</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="graduationDate">Graduation date</label>
+            <input id="graduationDate" type="date" required>
+          </div>
+          <div>
+            <label for="gpa">GPA (0.00 – 4.00)</label>
+            <input id="gpa" inputmode="decimal" placeholder="3.75" required>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn secondary" id="preview-btn">Preview hash</button>
+          <button type="submit" class="btn" id="issue-btn">Sign &amp; issue</button>
+        </div>
+      </form>
+
+      <div id="issue-steps"></div>
+    </section>
+
+    <!-- ===== Revoke (Member A, task 4.8) ===== -->
+    <section class="card" id="revoke-card">
+      <h2>Revoke a credential</h2>
+      <p class="hint">Revoking is permanent: the record stays on the blockchain, marked as revoked.</p>
+
+      <label for="revokeID">Credential ID</label>
+      <div class="inline">
+        <input id="revokeID" placeholder="CRED-2026-003">
+        <button type="button" class="btn secondary" id="lookup-btn">Look up</button>
+        <button type="button" class="btn danger" id="revoke-btn">Revoke…</button>
+      </div>
+
+      <div id="lookup-box"></div>
+      <div id="revoke-confirm"></div>
+      <div id="revoke-steps"></div>
+    </section>
+
+    <!-- ===== Issued credentials list (from the contract's events) ===== -->
+    <section class="card" id="list-card">
+      <div class="card-head">
+        <h2>Issued credentials</h2>
+        <button type="button" class="btn secondary small" id="refresh-btn">Refresh</button>
+      </div>
+      <p class="hint">Read from the CredentialIssued and CredentialRevoked events. Click a row to fill the revoke form.</p>
+      <div id="list-box">Loading…</div>
+    </section>
   </main>
 
-  <script type="module">
-    import { initLayout } from "./js/layout.js";
-
-    const state = await initLayout("institution");
-    // state.account, state.isInstitution, state.info are ready to use here.
-  </script>
+  <script type="module" src="js/institution.js"></script>
 </body>
 </html>

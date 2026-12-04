@@ -4,6 +4,10 @@
 // Paste the address Remix shows under "Deployed Contracts" after deploying to Sepolia.
 export const CONTRACT_ADDRESS = "";
 
+// Block number of the deployment (Etherscan -> contract page -> "Contract Creation" tx -> Block).
+// Event searches start here instead of block 0, which is faster and avoids RPC limits.
+export const DEPLOY_BLOCK = 0;
+
 // Group 10 parameters (docs/params.md)
 export const INST_CODE = "0039bb74";
 export const INSTITUTION_NAME = "KFUPM-0039bb74";
