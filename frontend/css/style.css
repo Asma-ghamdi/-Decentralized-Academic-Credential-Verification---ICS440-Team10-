@@ -83,7 +83,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft)
 .btn.danger { background: var(--err); }
 .btn.small { padding: 5px 10px; font-size: 0.85rem; }
 .actions { display: flex; gap: 10px; margin-top: 16px; }
-.result { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: 0.93rem; word-break: break-all; }
+.result { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: 0.93rem; overflow-wrap: anywhere; }
 .result.ok { background: var(--ok-soft); color: var(--ok); }
 .result.error { background: var(--err-soft); color: var(--err); }
 .result.info { background: var(--brand-soft); color: var(--brand); }
@@ -92,3 +92,30 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft)
   #app-header, .contract-strip, #app-banners, main { padding-left: 16px; padding-right: 16px; }
   .row { grid-template-columns: 1fr; }
 }
+
+/* ---------- progress steps (issue / revoke) ---------- */
+.steps { list-style: none; padding: 0; margin: 16px 0 0; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 2px 6px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.93rem; }
+.steps li > :not(.icon):not(.text) { grid-column: 2; }
+.steps li.running .text { color: var(--muted); }
+.steps li.failed .text { color: var(--err); font-weight: 600; }
+code.wrap { word-break: break-all; font-size: 0.85em; }
+.result code.wrap { display: inline; }
+
+/* ---------- revoke / list ---------- */
+.hint { color: var(--muted); font-size: 0.9rem; margin: -6px 0 6px; }
+.inline { display: flex; gap: 8px; }
+.inline input { flex: 1; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.card-head h2 { margin: 0; }
+.details { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.status { font-weight: 700; }
+.status.active { color: var(--ok); }
+.status.revoked { color: var(--err); }
+table.list { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+table.list th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.list td { padding: 8px; border-bottom: 1px solid var(--line); }
+table.list tbody tr { cursor: pointer; }
+table.list tbody tr:hover { background: var(--bg); }
