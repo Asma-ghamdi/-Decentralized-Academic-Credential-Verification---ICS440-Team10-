@@ -1,0 +1,74 @@
+{
+  "_note": "we are Group 10 -> 10 mod 5 = 0 -> assigned program: Computer Engineering (Appendix A), used by CRED-2026-001 and CRED-2026-002. DEMO-003 is the one to revoke in the demo; TAMPERED-DEMO-002 is DEMO-002 with the GPA changed, for the 'tampered' test.",
+  "credentials": [
+    {
+      "credentialID": "CRED-2026-001",
+      "data": {
+        "studentName": "Sara Ahmed",
+        "studentID": "DEMO-001",
+        "degree": "Bachelor of Science",
+        "program": "Computer Engineering",
+        "graduationDate": "2026-06-15",
+        "gpa": "3.75"
+      }
+    },
+    {
+      "credentialID": "CRED-2026-002",
+      "data": {
+        "studentName": "Omar Khalid",
+        "studentID": "DEMO-002",
+        "degree": "Bachelor of Science",
+        "program": "Computer Engineering",
+        "graduationDate": "2026-06-15",
+        "gpa": "3.20"
+      }
+    },
+    {
+      "credentialID": "CRED-2026-003",
+      "data": {
+        "studentName": "Lina Saleh",
+        "studentID": "DEMO-003",
+        "degree": "Bachelor of Science",
+        "program": "Software Engineering",
+        "graduationDate": "2025-12-20",
+        "gpa": "2.95"
+      }
+    },
+    {
+      "credentialID": "CRED-2026-004",
+      "data": {
+        "studentName": "Yousef Nasser",
+        "studentID": "DEMO-004",
+        "degree": "Master of Science",
+        "program": "Computer Science",
+        "graduationDate": "2026-01-10",
+        "gpa": "3.90"
+      }
+    },
+    {
+      "credentialID": "CRED-2026-005",
+      "data": {
+        "studentName": "Huda Fahad",
+        "studentID": "DEMO-005",
+        "degree": "Bachelor of Science",
+        "program": "Information Systems",
+        "graduationDate": "2026-06-15",
+        "gpa": "3.40"
+      }
+    }
+  ],
+  "tampered": [
+    {
+      "credentialID": "CRED-2026-002",
+      "label": "TAMPERED-DEMO-002 (GPA raised from 3.20 to 3.90)",
+      "data": {
+        "studentName": "Omar Khalid",
+        "studentID": "DEMO-002",
+        "degree": "Bachelor of Science",
+        "program": "Computer Engineering",
+        "graduationDate": "2026-06-15",
+        "gpa": "3.90"
+      }
+    }
+  ]
+}
