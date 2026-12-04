@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Credential Registry – KFUPM-0039bb74</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="app-header"></header>
+
+  <main>
+    <h1>Decentralized Academic Credential Verification</h1>
+    <p class="lead">
+      The university issues credentials as salted hashes signed by its wallet on Ethereum Sepolia.
+      Anyone can check that a credential exists, is not revoked, has not been changed, and was signed by the university.
+    </p>
+
+    <div class="grid">
+      <a class="card role" href="institution.html">
+        <div class="icon">🏛️</div>
+        <h2>Institution</h2>
+        <p>Issue and revoke credentials. Only the registrar's wallet can do this.</p>
+      </a>
+      <a class="card role" href="verifier.html">
+        <div class="icon">🔍</div>
+        <h2>Verifier</h2>
+        <p>Check a credential ID and its data against the blockchain record.</p>
+      </a>
+      <a class="card role" href="holder.html">
+        <div class="icon">🎓</div>
+        <h2>Holder</h2>
+        <p>See your credential's status and download it to share.</p>
+      </a>
+    </div>
+
+    <div class="card" id="you-card">
+      <h2>Your connection</h2>
+      <p id="you-text">Checking your wallet…</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initLayout } from "./js/layout.js";
+
+    const state = await initLayout("home");
+    const text = document.getElementById("you-text");
+    if (!state.account) {
+      text.textContent = "Not connected. Use \"Connect MetaMask\" at the top right (needed to issue or revoke; verifying works without it).";
+    } else if (!state.onSepolia) {
+      text.textContent = "Connected, but your wallet is on the wrong network. Use \"Switch to Sepolia\" above first.";
+    } else if (state.isInstitution) {
+      text.textContent = "You are connected as the institution: you can issue and revoke credentials.";
+    } else {
+      text.textContent = "You are connected, but not as the institution: you can verify credentials and view your own.";
+    }
+  </script>
+</body>
+</html>
