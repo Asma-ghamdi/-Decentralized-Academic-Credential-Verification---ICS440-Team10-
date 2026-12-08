@@ -149,4 +149,51 @@ contract CredentialRegistry {
     ) {
         revert("Not implemented");
     }
+
+    // ========================================================================
+    // Verification fee (Member A, bonus 7.1)
+    // A verifier pays a small fee to request a verification. The payment is
+    // recorded on-chain as an event (a receipt), and the institution can
+    // withdraw the collected fees. verifyCredential() itself stays free.
+    // ========================================================================
+
+    uint256 public verificationFee = 0.0001 ether;
+
+    event VerificationRequested(
+        string indexed credentialID,
+        address indexed verifier,
+        uint256 amount,
+        uint256 requestDate
+    );
+
+    event VerificationFeeChanged(uint256 oldFee, uint256 newFee);
+
+    event FeesWithdrawn(address indexed to, uint256 amount);
+
+    // Verifier pays exactly the current fee for an existing credential.
+    function requestVerification(
+        string calldata credentialID
+    ) external payable {
+        require(credentials[credentialID].exists, "Unknown credential ID");
+        require(msg.value == verificationFee, "Incorrect verification fee");
+
+        emit VerificationRequested(credentialID, msg.sender, msg.value, block.timestamp);
+    }
+
+    // Institution moves all collected fees to its own wallet.
+    function withdrawFees() external onlyInstitution {
+        uint256 amount = address(this).balance;
+        require(amount > 0, "No fees to withdraw");
+
+        (bool sent, ) = payable(institutionAddress).call{value: amount}("");
+        require(sent, "Withdrawal failed");
+
+        emit FeesWithdrawn(institutionAddress, amount);
+    }
+
+    // Institution can change the fee (in wei; 0 makes verification requests free).
+    function setVerificationFee(uint256 newFee) external onlyInstitution {
+        emit VerificationFeeChanged(verificationFee, newFee);
+        verificationFee = newFee;
+    }
 }

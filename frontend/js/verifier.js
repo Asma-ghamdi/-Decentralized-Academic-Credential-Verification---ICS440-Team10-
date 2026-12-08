@@ -28,4 +28,8 @@ const state = await initLayout("verify");
 //   h.revoked -> { date, issuer, tx } or null
 //   Show as a timeline with links: txLink(h.issued.tx)
 //
+// Bonus 7.2 (Member A) – optional "Pay & verify" button:
+//   import { payVerificationFee, getFee, formatFee } from "./fee.js";
+//   const { tx } = await payVerificationFee(id);   // pays the exact fee, waits for confirmation
+//
 // TODO 7.5 – QR scanner: read the credential ID from a QR code and run the same verification.
