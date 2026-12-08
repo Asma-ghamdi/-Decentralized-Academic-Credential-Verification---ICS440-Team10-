@@ -192,6 +192,8 @@ Verification is a read-only operation and does not emit events.
 | Verify credential | Allowed | Allowed | Allowed |
 | Get credential details | Allowed | Allowed | Allowed |
 | Verify signature | Allowed | Allowed | Allowed |
+| Request verification (pay fee) | Allowed | Allowed | Allowed |
+| Withdraw fees / set fee | Allowed | Denied | Denied |
 
 Institution-only operations must enforce authorization
 at the smart contract level, not only in the frontend.
@@ -205,3 +207,46 @@ isValid = exists && isActive && hashMatches && signatureValid
 Each check must be displayed separately in the verifier
 interface to distinguish unknown, revoked, tampered,
 and incorrectly signed credentials.
+
+## 11. Verification Fee (Bonus)
+
+A verifier may pay a small fee to request a verification. The payment is
+recorded on-chain as an event. verifyCredential() itself remains free and
+read-only.
+
+uint256 public verificationFee;   // initial value 0.0001 ether
+
+function requestVerification(
+    string calldata credentialID
+) external payable;
+
+Requirements:
+- Accessible to any caller.
+- Reject unknown credential IDs.
+- Require msg.value to equal verificationFee exactly.
+- Emit VerificationRequested.
+
+function withdrawFees() external;
+
+Requirements:
+- Only the registered institution may withdraw.
+- Reject when the contract holds no fees.
+- Transfer the full contract balance to institutionAddress.
+- Emit FeesWithdrawn.
+
+function setVerificationFee(uint256 newFee) external;
+
+Requirements:
+- Only the registered institution may change the fee.
+- Emit VerificationFeeChanged.
+
+event VerificationRequested(
+    string indexed credentialID,
+    address indexed verifier,
+    uint256 amount,
+    uint256 requestDate
+);
+
+event VerificationFeeChanged(uint256 oldFee, uint256 newFee);
+
+event FeesWithdrawn(address indexed to, uint256 amount);
