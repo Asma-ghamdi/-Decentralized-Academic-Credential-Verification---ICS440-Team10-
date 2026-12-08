@@ -114,6 +114,31 @@
       <p class="hint">Read from the CredentialIssued and CredentialRevoked events. Click a row to fill the revoke form.</p>
       <div id="list-box">Loading…</div>
     </section>
+    <!-- ===== Verification fees (Member A, bonus 7.2) ===== -->
+    <section class="card" id="fee-card">
+      <div class="card-head">
+        <h2>Verification fees</h2>
+        <button type="button" class="btn secondary small" id="fee-refresh-btn">Refresh</button>
+      </div>
+      <p class="hint">Verifiers pay this fee to request a verification (requestVerification). Collected fees stay in the contract until the institution withdraws them.</p>
+      <dl class="details" id="fee-stats"><dt>Status</dt><dd>Loading…</dd></dl>
+
+      <div class="row">
+        <div>
+          <label for="new-fee">New fee (SepoliaETH)</label>
+          <div class="inline">
+            <input id="new-fee" inputmode="decimal" placeholder="0.0001">
+            <button type="button" class="btn secondary" id="set-fee-btn">Update fee</button>
+          </div>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button type="button" class="btn" id="withdraw-btn">Withdraw collected fees</button>
+        </div>
+      </div>
+      <div id="fee-steps"></div>
+      <div id="fee-list"></div>
+    </section>
   </main>
 
   <script type="module" src="js/institution.js"></script>

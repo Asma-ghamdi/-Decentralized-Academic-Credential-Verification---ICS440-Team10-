@@ -1,5 +1,6 @@
 // frontend/js/institution.js
-// Institution page (Member A): issue credentials (task 4.7) and revoke them (task 4.8).
+// Institution page (Member A): issue credentials (task 4.7), revoke them (task 4.8)
+// and manage verification fees (bonus 7.2).
 // Depends on Member B's parts: signHash (js/signature.js, task 5.3),
 // getCredentialDetails (contract, 5.2) and verifyInstitutionSignature (contract, 5.4).
 
@@ -9,6 +10,7 @@ import { getWriteContract, txLink, addressLink, shortAddr, friendlyError } from 
 import { isAddress, getAddress } from "./ethers.js";
 import { signHash } from "./signature.js";                        // Member B, task 5.3
 import { getDetails, getHistory, listIssued } from "./registry.js"; // getDetails -> Member B, task 5.2
+import { getFeeStats, withdrawFees, setFee, formatFee } from "./fee.js";     // bonus 7.2
 import { INST_CODE, CONTRACT_ADDRESS, CHAIN_ID } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -23,9 +25,13 @@ const stepsBox = $("issue-steps");
 if (!CONTRACT_ADDRESS || !state.info) {
   issueBtn.disabled = true;
   $("revoke-btn").disabled = true;
+  $("withdraw-btn").disabled = true;
+  $("set-fee-btn").disabled = true;
 } else if (!state.account) {
   issueBtn.disabled = true;
   $("revoke-btn").disabled = true;
+  $("withdraw-btn").disabled = true;
+  $("set-fee-btn").disabled = true;
   showBanner("Connect MetaMask with the Institution account to issue or revoke credentials.", "info");
 } else if (!state.isInstitution) {
   // Left enabled on purpose: the CONTRACT rejects non-institution accounts,
@@ -82,6 +88,7 @@ function stepList(box = stepsBox) {
 }
 
 const code = (t) => el("code", { class: "wrap" }, t);
+const fmtDate = (seconds) => new Date(seconds * 1000).toLocaleString();
 
 // Parts that are Member B's tasks fail with "Not implemented" until she finishes them.
 function withHint(msg) {
@@ -123,7 +130,7 @@ form.addEventListener("submit", async (e) => {
     // 2. the institution signs the hash (MetaMask popup, free)
     step = steps.start("Signing the hash in MetaMask (free – no transaction)");
     const signature = await signHash(credentialHash);
-    step.done(el("div", {}, code(`${signature.slice(0, 22)}…${signature.slice(-8)}`)));
+    step.done(el("div", {}, code(signature)));
 
     // 3. dry run: the contract checks everything without spending gas
     step = steps.start("Checking with the contract (dry run, no gas)");
@@ -141,6 +148,16 @@ form.addEventListener("submit", async (e) => {
     const receipt = await tx.wait();
     step.done(el("div", {}, `Confirmed in block ${receipt.blockNumber}.`));
     loadList();
+
+    // 6. read back what the contract stored (uses Member B's getCredentialDetails)
+    step = steps.start("Reading the stored record from the contract");
+    try {
+      const d = await getDetails(credentialID);
+      step.done(recordDetails({ ...d, issueTx: tx.hash }));
+    } catch (e) {
+      step.fail(withHint(friendlyError(e)));
+    }
+    step = null;
 
     // success + credential file for the holder (off-chain copy of the data)
     const file = {
@@ -182,7 +199,6 @@ function downloadJson(obj, filename) {
 // ===========================================================================
 // Revoke (task 4.8)
 // ===========================================================================
-const fmtDate = (seconds) => new Date(seconds * 1000).toLocaleString();
 
 // Status of one credential: the stored record from getCredentialDetails (Member B, 5.2)
 // plus the transaction links from the events. Returns null if the ID was never issued.
@@ -190,15 +206,24 @@ async function lookupCredential(credentialID) {
   const history = await getHistory(credentialID);
   if (!history.issued) return null;            // never issued: no need to ask the contract
   const d = await getDetails(credentialID);    // authoritative current state
-  return {
-    holder: d.holder,
-    credentialHash: d.credentialHash,
-    issueDate: d.issueDate,
-    issueTx: history.issued.tx,
-    revoked: d.status === "Revoked"
-      ? { date: d.revokeDate, tx: history.revoked?.tx }
-      : null,
-  };
+  return { ...d, issueTx: history.issued.tx, revokeTx: history.revoked?.tx };
+}
+
+// Stored record as a details list (issue page step 6 and the lookup).
+function recordDetails(r) {
+  const link = (href, text) => el("a", { href, target: "_blank" }, text);
+  const revoked = r.status === "Revoked";
+  const dl = el("dl", { class: "details" },
+    el("dt", {}, "Status"), el("dd", {}, el("span", { class: `status ${revoked ? "revoked" : "active"}` }, r.status)),
+    el("dt", {}, "Stored hash"), el("dd", {}, code(r.credentialHash)),
+    el("dt", {}, "Issuer"), el("dd", {}, link(addressLink(r.issuer), r.issuer)),
+    el("dt", {}, "Holder"), el("dd", {}, link(addressLink(r.holder), r.holder)),
+    el("dt", {}, "Issued"), el("dd", {}, fmtDate(r.issueDate), ...(r.issueTx ? [" · ", link(txLink(r.issueTx), "transaction ↗")] : [])),
+  );
+  if (revoked) {
+    dl.append(el("dt", {}, "Revoked"), el("dd", {}, fmtDate(r.revokeDate), ...(r.revokeTx ? [" · ", link(txLink(r.revokeTx), "transaction ↗")] : [])));
+  }
+  return dl;
 }
 
 function showLookup(credentialID, info) {
@@ -208,18 +233,7 @@ function showLookup(credentialID, info) {
     box.append(el("div", { class: "result error" }, `No credential with ID "${credentialID}" has been issued by this contract.`));
     return;
   }
-  const link = (href, text) => el("a", { href, target: "_blank" }, text);
-  const dl = el("dl", { class: "details" },
-    el("dt", {}, "Status"), el("dd", {}, el("span", { class: `status ${info.revoked ? "revoked" : "active"}` }, info.revoked ? "Revoked" : "Active")),
-    el("dt", {}, "Issued"), el("dd", {}, `${fmtDate(info.issueDate)} · `, link(txLink(info.issueTx), "transaction ↗")),
-    el("dt", {}, "Holder"), el("dd", {}, link(addressLink(info.holder), info.holder)),
-    el("dt", {}, "Hash"), el("dd", {}, code(info.credentialHash)),
-  );
-  if (info.revoked) {
-    dl.append(el("dt", {}, "Revoked"), el("dd", {}, fmtDate(info.revoked.date),
-      ...(info.revoked.tx ? [" · ", link(txLink(info.revoked.tx), "transaction ↗")] : [])));
-  }
-  box.append(el("div", { class: "result info" }, dl));
+  box.append(el("div", { class: "result info" }, recordDetails(info)));
 }
 
 async function doLookup() {
@@ -246,7 +260,7 @@ $("revoke-btn").addEventListener("click", async () => {
   const info = await doLookup();
   if (!credentialID || info === null) return;
   const box = $("revoke-confirm");
-  if (info?.revoked) {
+  if (info?.status === "Revoked") {
     box.replaceChildren(el("div", { class: "result error" }, `${credentialID} is already revoked.`));
     return;
   }
@@ -318,3 +332,52 @@ async function loadList() {
 }
 $("refresh-btn").addEventListener("click", loadList);
 loadList();
+
+// ===========================================================================
+// Verification fees (bonus 7.2)
+// ===========================================================================
+async function loadFees() {
+  const stats = $("fee-stats");
+  if (!CONTRACT_ADDRESS || !state.info) { stats.replaceChildren(el("dt", {}, "Status"), el("dd", {}, "Contract not available.")); return; }
+  try {
+    const f = await getFeeStats();
+    stats.replaceChildren(
+      el("dt", {}, "Current fee"), el("dd", {}, el("b", {}, formatFee(f.fee))),
+      el("dt", {}, "To withdraw"), el("dd", {}, formatFee(f.balance)),
+      el("dt", {}, "Withdrawn"), el("dd", {}, formatFee(f.withdrawn)),
+      el("dt", {}, "Paid requests"), el("dd", {}, String(f.requests.length)),
+    );
+    $("fee-list").replaceChildren(...(f.requests.length ? [el("table", { class: "list" },
+      el("thead", {}, el("tr", {}, ...["Verifier", "Amount", "Date", ""].map((h) => el("th", {}, h)))),
+      el("tbody", {}, ...f.requests.slice(0, 10).map((r) => el("tr", {},
+        el("td", { class: "mono" }, shortAddr(r.verifier)),
+        el("td", {}, formatFee(r.amount)),
+        el("td", {}, fmtDate(r.date)),
+        el("td", {}, el("a", { href: txLink(r.tx), target: "_blank" }, "tx ↗")),
+      ))),
+    )] : []));
+  } catch (e) {
+    stats.replaceChildren(el("dt", {}, "Status"), el("dd", {}, `Could not load fees: ${friendlyError(e)}`));
+  }
+}
+
+async function runFeeAction(label, action) {
+  const steps = stepList($("fee-steps"));
+  const step = steps.start(`${label} – confirm it in MetaMask`);
+  try {
+    const { tx, receipt } = await action();
+    step.done(el("div", {}, `Confirmed in block ${receipt.blockNumber} · `, el("a", { href: txLink(tx.hash), target: "_blank" }, "View on Etherscan ↗")));
+    loadFees();
+  } catch (e) {
+    step.fail(friendlyError(e));
+  }
+}
+
+$("withdraw-btn").addEventListener("click", () => runFeeAction("Withdrawing collected fees", withdrawFees));
+$("set-fee-btn").addEventListener("click", () => {
+  const value = $("new-fee").value;
+  if (!value.trim()) { stepList($("fee-steps")).start("Enter the new fee first").fail("For example 0.0001"); return; }
+  runFeeAction(`Setting the fee to ${value.trim()} SepoliaETH`, () => setFee(value));
+});
+$("fee-refresh-btn").addEventListener("click", loadFees);
+loadFees();
