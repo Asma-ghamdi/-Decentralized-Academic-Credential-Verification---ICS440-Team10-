@@ -70,13 +70,17 @@ frontend/
   js/holder.js             Holder page logic
   js/layout.js             Shared page header
   js/ethers.js             Loads ethers.js v6 (from the jsDelivr CDN)
+  vendor/                  qrcodejs and html5-qrcode (with their licenses)
 docs/
   interface.md             Contract interface specification
   credential-format.md     Canonical data format, hashing and signature format
   params.md                Group-specific parameters
   sample-data.json         Fictional sample credentials
+  report/                  Project report
 scripts/
   instcode.js              Computes instCode from the members' IDs
+tests/
+  signatures.test.mjs      ECDSA / EIP-191 signature unit tests
 ```
 
 ---
@@ -98,8 +102,8 @@ scripts/
 ### 1. Clone the repository
 
 ```bash
-git clone TODO: https://github.com/<owner>/<repo>.git
-cd <repo>
+git clone https://github.com/Asma-ghamdi/-Decentralized-Academic-Credential-Verification---ICS440-Team10-.git
+cd -- -Decentralized-Academic-Credential-Verification---ICS440-Team10-
 ```
 
 ### 2. Prepare MetaMask
@@ -162,8 +166,8 @@ Serve the **repository root** (not only `frontend/`), so the Institution page ca
 | **Holder** | Holder | Enter the credential ID to see its status and details, download the credential file (`<credentialID>.json`) and generate a QR code to share with verifiers. |
 
 The credential data never goes on-chain. The holder keeps the credential file and shares it with
-verifiers, who recompute its hash. The QR code contains only the credential ID and hash; a verifier
-still needs the credential data to prove it matches.
+verifiers, who recompute its hash. The QR code contains only the credential ID; a verifier still
+needs the credential data to recompute the hash and prove it matches.
 
 ### Extensions (bonus)
 
@@ -185,7 +189,8 @@ node scripts/instcode.js
 ## Testing
 
 - **Remix VM:** 14 unit tests (issue, revoke, access control, verification fee) – all passed.
-- **Signatures:** 6 ECDSA / EIP-191 unit tests – all passed.
+- **Signatures:** 6 ECDSA / EIP-191 unit tests – all passed. Run them with
+  `npm install` then `node tests/signatures.test.mjs`.
 - **Sepolia end-to-end:** 8 scenarios (deployment, issue, verify, tampering, unknown ID, access
   control, revoke and re-verify, fee and QR) – all passed. 5 credentials issued, 1 revoked.
 
