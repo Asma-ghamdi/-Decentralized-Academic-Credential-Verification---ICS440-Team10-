@@ -1,7 +1,4 @@
-// frontend/js/abi.js
-// ABI of CredentialRegistry. After ANY contract change, replace this
-// array with the new one: Remix -> Solidity compiler tab -> "ABI" copy button.
-
+// ABI of CredentialRegistry
 export const ABI = [
   {
     "inputs": [

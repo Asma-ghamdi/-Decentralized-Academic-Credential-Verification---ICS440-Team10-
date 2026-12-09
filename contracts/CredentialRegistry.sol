@@ -119,7 +119,7 @@ contract CredentialRegistry {
         emit CredentialRevoked(credentialID, msg.sender, block.timestamp);
     }
 
-    // Credential verification (Member B)
+    // Credential verification
     function verifyCredential(
         string calldata credentialID,
         bytes32 presentedHash
@@ -129,17 +129,37 @@ contract CredentialRegistry {
         bool hashMatches,
         bool signatureValid
     ) {
-        revert("Not implemented");
+        Credential storage credential = credentials[credentialID];
+
+        if (!credential.exists) {
+            return (false, false, false, false);
+        }
+
+        exists = true;
+        isActive = credential.status == CredentialStatus.Active;
+        hashMatches = presentedHash == credential.credentialHash;
+
+        (signatureValid, ) = verifyInstitutionSignature(
+            credential.credentialHash,
+            credential.signature
+        );
+
+        return (exists, isActive, hashMatches, signatureValid);
     }
 
-    // Credential metadata retrieval (Member B)
+    // Credential metadata retrieval
     function getCredentialDetails(
         string calldata credentialID
     ) external view returns (Credential memory) {
-        revert("Not implemented");
+        require(
+            credentials[credentialID].exists,
+            "Unknown credential ID"
+        );
+
+        return credentials[credentialID];
     }
 
-    // Institution signature verification (Member B)
+    // Institution signature verification
     function verifyInstitutionSignature(
         bytes32 credentialHash,
         bytes memory signature
@@ -147,7 +167,45 @@ contract CredentialRegistry {
         bool isValid,
         address recoveredSigner
     ) {
-        revert("Not implemented");
+        if (signature.length != 65) {
+            return (false, address(0));
+        }
+
+        bytes32 r;
+        bytes32 s;
+        uint8 v;
+
+        assembly {
+            r := mload(add(signature, 32))
+            s := mload(add(signature, 64))
+            v := byte(0, mload(add(signature, 96)))
+        }
+
+        if (v != 27 && v != 28) {
+            return (false, address(0));
+        }
+
+        // Reject non-canonical high-s signatures.
+        if (
+            uint256(s) >
+            0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0
+        ) {
+            return (false, address(0));
+        }
+
+        bytes32 messageHash = keccak256(
+            abi.encodePacked(
+                "\x19Ethereum Signed Message:\n32",
+                credentialHash
+            )
+        );
+
+        recoveredSigner = ecrecover(messageHash, v, r, s);
+
+        isValid = recoveredSigner != address(0)
+            && recoveredSigner == institutionAddress;
+
+        return (isValid, recoveredSigner);
     }
 
     // ========================================================================
