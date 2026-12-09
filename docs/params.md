@@ -29,12 +29,18 @@ Derived as required by Section 5 of the project guidelines.
   `frontend/js/hash.js` (see `docs/credential-format.md`).
 - **Sample data:** `docs/sample-data.json` uses Computer Engineering for CRED-2026-001 and CRED-2026-002.
 
-## Deployment record (fill in after deploying)
+## Deployment record
 
 | Item | Value |
 |---|---|
-| Final contract address (Sepolia) | |
-| Deployment transaction hash | |
-| Institution (deployer) address | |
-| Example issue transaction hash | |
-| Example revoke transaction hash | |
+| Final contract address (Sepolia) | `0xeB07534B89B83B9F24cfC76A52dfb0418bCd1EDD` |
+| Etherscan | https://sepolia.etherscan.io/address/0xeB07534B89B83B9F24cfC76A52dfb0418bCd1EDD |
+| Deployment block | 12300434 |
+| Institution (deployer) address | `0x1603148Bd41d61c97Abb53E836FeCaf0ae2c7740` |
+| Example issue transaction hash | `0xf517a0cefd59c15f07978723c675f10152e1aba3c2e61033efe1941e690b2415` (block 12302224) |
+| Example revoke transaction hash | `0x34d06fd9e01a89fd2fa83691e3c77147d7cbced5e59f59e97c7f431f46d975ae` (block 12302695) |
+| Example verification-fee payment | `0xdccd8aad88f28b3ce0abc8a62c3e991e5c771f0ad72471005917e0f427aaccf2` |
+| Example fee withdrawal | `0x2440c630f9d9c3fbe088647b918532e0eda8e6e073ec36ecbe9e8bb05b9c4fa8` (block 12302826) |
+
+The institution's transactions were sent by MetaMask as EIP-7702 wrapped transactions, so on
+Etherscan they appear under the contract's **Events** tab.
