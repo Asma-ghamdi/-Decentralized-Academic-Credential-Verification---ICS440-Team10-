@@ -45,6 +45,25 @@
 
       <h3>Credential history</h3>
       <div id="historyResult"></div>
+      <h3>Share credential via QR code</h3>
+
+<p class="hint">
+  Scan this QR code to retrieve the credential ID.
+  Academic data is not included in the QR code.
+</p>
+
+<div id="credentialQR"
+     style="display: inline-block; padding: 20px; background: white;">
+</div>
+
+<div id="qrMessage" aria-live="polite"></div>
+
+<div class="actions">
+  <button class="btn" id="downloadQRBtn"
+          type="button" disabled>
+    Download QR code
+  </button>
+</div>
     </section>
 
     <section class="card">
@@ -81,6 +100,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/holder.js"></script>
-</body>
+<script src="vendor/qrcode.min.js"></script>
+<script type="module" src="js/holder.js"></script></body>
 </html>

@@ -28,6 +28,29 @@
         Academic data is processed locally.
       </p>
 
+      <h3>Scan credential QR code</h3>
+
+<p class="hint">
+  Scan a QR code to automatically fill the credential ID.
+  Original academic data is still required for verification.
+</p>
+
+<label for="qrFile">Upload QR code image</label>
+<input type="file" id="qrFile" accept="image/*">
+
+<div class="actions">
+  <button class="btn secondary" id="startQRBtn" type="button">
+    Scan with camera
+  </button>
+
+  <button class="btn secondary" id="stopQRBtn"
+          type="button" disabled>
+    Stop camera
+  </button>
+</div>
+
+<div id="qrReader" style="max-width: 400px;"></div>
+<div id="qrMessage" aria-live="polite"></div>
       <form id="verifyForm">
         <label for="credentialID">Credential ID</label>
         <input id="credentialID" required>
@@ -121,6 +144,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/verifier.js"></script>
-</body>
+<script src="vendor/html5-qrcode.min.js"></script>
+<script type="module" src="js/verifier.js"></script></body>
 </html>
