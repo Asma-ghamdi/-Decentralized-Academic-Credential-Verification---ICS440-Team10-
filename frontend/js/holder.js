@@ -1,4 +1,8 @@
 import { initLayout } from "./layout.js";
+import {
+    generateCredentialQR,
+    downloadCredentialQR
+} from "./qr.js";
 import { getDetails, getHistory } from "./registry.js";
 import {
     addressLink,
@@ -70,6 +74,11 @@ function addAddress(container, label, address) {
 
 function clearRecord() {
     $("recordCard").hidden = true;
+    $("credentialQR").replaceChildren();
+    $("downloadQRBtn").disabled = true;
+    delete $("downloadQRBtn").dataset.credentialID;
+
+    clearResult("qrMessage");
     $("recordDetails").replaceChildren();
 
     clearResult("credentialStatus");
@@ -206,6 +215,28 @@ async function lookupCredential(id, version) {
         );
     }
 
+    // Generate a QR code for the retrieved credential.
+    // Generate a QR code for the retrieved credential.
+    try {
+        generateCredentialQR($("credentialQR"), id);
+
+        $("downloadQRBtn").dataset.credentialID = id;
+        $("downloadQRBtn").disabled = false;
+
+        showResult(
+            "qrMessage",
+            `QR code generated for ${id}.`,
+            "ok"
+        );
+    } catch (error) {
+        $("downloadQRBtn").disabled = true;
+
+        showResult(
+            "qrMessage",
+            friendlyError(error),
+            "error"
+        );
+    }
     showResult("historyResult", "Loading history...");
 
     try {
@@ -278,6 +309,25 @@ $("credentialID").addEventListener("input", () => {
     clearResult("lookupMessage");
 });
 
+$("downloadQRBtn").addEventListener("click", () => {
+    try {
+        const id = $("downloadQRBtn").dataset.credentialID;
+
+        downloadCredentialQR($("credentialQR"), id);
+
+        showResult(
+            "qrMessage",
+            "QR code download requested.",
+            "ok"
+        );
+    } catch (error) {
+        showResult(
+            "qrMessage",
+            friendlyError(error),
+            "error"
+        );
+    }
+});
 function clearFile() {
     loadedCredential = null;
 

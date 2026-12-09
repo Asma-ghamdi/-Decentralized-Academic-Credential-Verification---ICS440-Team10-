@@ -1,4 +1,8 @@
 import { initLayout } from "./layout.js";
+import {
+    scanCredentialQR,
+    validateScannedID
+} from "./qr.js";
 import { hashCredential, FIELD_ORDER } from "./hash.js";
 import { recoverSigner } from "./signature.js";
 import { getDetails, getHistory } from "./registry.js";
@@ -20,6 +24,24 @@ const form = $("verifyForm");
 const verifyBtn = $("verifyBtn");
 const historyBtn = $("historyBtn");
 const payBtn = $("payBtn");
+let operationBusy = false;
+let feeAvailable = false;
+
+function setOperationBusy(busy) {
+    operationBusy = busy;
+
+    for (const element of form.elements) {
+        element.disabled = busy;
+    }
+
+    $("credentialFile").disabled = busy;
+    $("historyID").disabled = busy;
+    historyBtn.disabled = busy;
+
+    payBtn.disabled = busy || !feeAvailable;
+
+    updateQRControls();
+}
 
 function showResult(id, message, type = "info") {
     const element = $(id);
@@ -100,11 +122,15 @@ function getCredentialID() {
 
 // Import credential data locally without uploading it.
 $("credentialFile").addEventListener("change", async event => {
+    if (operationBusy || qrBusy || cameraRunning) return;
+
     clearVerification();
     clearResult("inputMessage");
 
     const file = event.target.files[0];
     if (!file) return;
+
+    setOperationBusy(true);
 
     try {
         if (file.size > 1024 * 1024) {
@@ -114,6 +140,7 @@ $("credentialFile").addEventListener("change", async event => {
         const data = JSON.parse(await file.text());
 
         if (
+            !data ||
             typeof data.credentialID !== "string" ||
             !data.credentialID.trim() ||
             !data.credential ||
@@ -134,7 +161,6 @@ $("credentialFile").addEventListener("change", async event => {
             }
         }
 
-        // Validate using the shared hashing rules.
         hashCredential(data.credential, INST_CODE);
 
         $("credentialID").value = data.credentialID;
@@ -143,6 +169,11 @@ $("credentialFile").addEventListener("change", async event => {
             $(field).value = data.credential[field];
         }
 
+        clearResult("qrMessage");
+        clearResult("historyResult");
+        clearResult("feeResult");
+        $("historyID").value = data.credentialID;
+
         showResult(
             "inputMessage",
             "Credential JSON loaded successfully.",
@@ -150,6 +181,8 @@ $("credentialFile").addEventListener("change", async event => {
         );
     } catch (error) {
         showResult("inputMessage", error.message, "error");
+    } finally {
+        setOperationBusy(false);
     }
 });
 
@@ -241,8 +274,9 @@ async function verifyCredential() {
 form.addEventListener("submit", async event => {
     event.preventDefault();
 
-    verifyBtn.disabled = true;
-    payBtn.disabled = true;
+    if (operationBusy || qrBusy || cameraRunning) return;
+
+    setOperationBusy(true);
 
     try {
         showResult("inputMessage", "Verifying credential...");
@@ -251,8 +285,7 @@ form.addEventListener("submit", async event => {
         clearVerification();
         showResult("inputMessage", friendlyError(error), "error");
     } finally {
-        verifyBtn.disabled = false;
-        payBtn.disabled = !feeAvailable;
+        setOperationBusy(false);
     }
 });
 
@@ -264,6 +297,208 @@ form.addEventListener("reset", () => {
     clearResult("feeResult");
     $("credentialFile").value = "";
 });
+
+
+// ============================================================================
+// QR code scanning (Optional Extension)
+// ============================================================================
+
+let qrScanner = null;
+let cameraRunning = false;
+let qrBusy = false;
+
+function getQRScanner() {
+    if (typeof window.Html5Qrcode !== "function") {
+        throw new Error("QR scanner library unavailable.");
+    }
+
+    if (!qrScanner) {
+        qrScanner = new window.Html5Qrcode("qrReader");
+    }
+
+    return qrScanner;
+}
+
+function applyScannedCredentialID(value) {
+    const id = validateScannedID(value);
+    const previousID = $("credentialID").value.trim();
+
+    // Prevent mixing academic data from different credentials.
+    if (previousID !== id) {
+        for (const field of FIELD_ORDER) {
+            $(field).value = "";
+        }
+
+        $("credentialFile").value = "";
+    }
+
+    clearVerification();
+    clearResult("inputMessage");
+    clearResult("feeResult");
+    clearResult("historyResult");
+
+    $("credentialID").value = id;
+    $("historyID").value = id;
+
+    showResult(
+        "qrMessage",
+        `QR code scanned successfully: ${id}. ` +
+        "Provide the original academic data to verify the credential.",
+        "ok"
+    );
+}
+
+function updateQRControls() {
+    const locked = operationBusy || cameraRunning || qrBusy;
+
+    for (const element of form.elements) {
+        element.disabled = locked;
+    }
+
+    $("credentialFile").disabled = locked;
+    $("historyID").disabled = locked;
+    historyBtn.disabled = locked;
+
+    payBtn.disabled = locked || !feeAvailable;
+
+    $("startQRBtn").disabled = locked;
+
+    $("stopQRBtn").disabled =
+        operationBusy || !cameraRunning || qrBusy;
+
+    $("qrFile").disabled = locked;
+}
+
+async function stopQRCamera() {
+    if (cameraRunning && qrScanner) {
+        await qrScanner.stop();
+        cameraRunning = false;
+        qrScanner.clear();
+    }
+
+    updateQRControls();
+}
+
+// Scan a QR code from an uploaded image.
+$("qrFile").addEventListener("change", async event => {
+    const file = event.target.files[0];
+
+    if (!file || qrBusy || cameraRunning) return;
+
+    qrBusy = true;
+    updateQRControls();
+    clearResult("qrMessage");
+
+    try {
+        if (file.size > 10 * 1024 * 1024) {
+            throw new Error("QR image is too large.");
+        }
+
+        const scanner = getQRScanner();
+        const id = await scanCredentialQR(scanner, file);
+
+        applyScannedCredentialID(id);
+    } catch (error) {
+        showResult(
+            "qrMessage",
+            "Unable to read a valid credential QR code.",
+            "error"
+        );
+    } finally {
+        event.target.value = "";
+        qrBusy = false;
+        updateQRControls();
+    }
+});
+
+// Scan a QR code using the device camera.
+$("startQRBtn").addEventListener("click", async () => {
+    if (qrBusy || cameraRunning) return;
+
+    qrBusy = true;
+    updateQRControls();
+    clearResult("qrMessage");
+
+    try {
+        if (!window.isSecureContext ||
+            !navigator.mediaDevices?.getUserMedia) {
+            throw new Error(
+                "Camera scanning requires HTTPS or localhost. " +
+                "You can upload a QR image instead."
+            );
+        }
+
+        const scanner = getQRScanner();
+
+        await scanner.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: 200 },
+            async decodedText => {
+                if (qrBusy || !cameraRunning) return;
+
+                qrBusy = true;
+                updateQRControls();
+
+                try {
+                    const id = validateScannedID(decodedText);
+
+                    await stopQRCamera();
+                    applyScannedCredentialID(id);
+                } catch (error) {
+                    showResult(
+                        "qrMessage",
+                        friendlyError(error),
+                        "error"
+                    );
+                } finally {
+                    qrBusy = false;
+                    updateQRControls();
+                }
+            },
+            () => {
+                // Ignore frames without a readable QR code.
+            }
+        );
+
+        cameraRunning = true;
+
+        showResult(
+            "qrMessage",
+            "Point the camera at the credential QR code."
+        );
+    } catch (error) {
+        showResult(
+            "qrMessage",
+            friendlyError(error),
+            "error"
+        );
+    } finally {
+        qrBusy = false;
+        updateQRControls();
+    }
+});
+
+$("stopQRBtn").addEventListener("click", async () => {
+    try {
+        await stopQRCamera();
+
+        showResult("qrMessage", "Camera stopped.");
+    } catch (error) {
+        showResult(
+            "qrMessage",
+            friendlyError(error),
+            "error"
+        );
+    }
+});
+
+form.addEventListener("reset", () => {
+    $("qrFile").value = "";
+    clearResult("qrMessage");
+});
+
+updateQRControls();
+
 
 // Reconstruct credential history from blockchain events.
 async function displayHistory() {
@@ -323,7 +558,9 @@ async function displayHistory() {
 }
 
 historyBtn.addEventListener("click", async () => {
-    historyBtn.disabled = true;
+    if (operationBusy || qrBusy || cameraRunning) return;
+
+    setOperationBusy(true);
 
     try {
         showResult("historyResult", "Loading blockchain history...");
@@ -331,12 +568,11 @@ historyBtn.addEventListener("click", async () => {
     } catch (error) {
         showResult("historyResult", friendlyError(error), "error");
     } finally {
-        historyBtn.disabled = false;
+        setOperationBusy(false);
     }
 });
 
 // Optional paid verification request.
-let feeAvailable = false;
 
 async function loadFee() {
     try {
@@ -354,17 +590,16 @@ async function loadFee() {
 }
 
 payBtn.addEventListener("click", async () => {
+    if (operationBusy || qrBusy || cameraRunning) return;
     if (!form.reportValidity()) return;
 
-    payBtn.disabled = true;
-    verifyBtn.disabled = true;
+    setOperationBusy(true);
 
     let paymentConfirmed = false;
 
     try {
         const id = getCredentialID();
 
-        // Validate data before requesting payment.
         hashCredential(readCredential(), INST_CODE);
 
         const fee = await getFee();
@@ -396,8 +631,7 @@ payBtn.addEventListener("click", async () => {
             showResult("feeResult", friendlyError(error), "error");
         }
     } finally {
-        payBtn.disabled = !feeAvailable;
-        verifyBtn.disabled = false;
+        setOperationBusy(false);
     }
 });
 

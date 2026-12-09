@@ -4,7 +4,7 @@
 //   getHistory(id)  -> issue / revoke events with dates and transaction hashes (Member A)
 //   listIssued()    -> every issued credential with its status (Member A)
 // Used by the institution page, and by the verifier/holder pages (history view, task 5.6).
-
+import { id as hashID } from "./ethers.js";
 import { getReadContract } from "./wallet.js";
 import { DEPLOY_BLOCK } from "./config.js";
 
@@ -53,24 +53,114 @@ export async function getHistory(credentialID) {
   };
 }
 
+
+/**
+ * Recover a credential ID from direct or wrapped issuance calldata.
+ * Validate the recovered ID against the indexed issuance event.
+ */
+function recoverCredentialID(contract, tx, ev) {
+  if (!tx?.data) {
+    throw new Error("Issuance transaction data unavailable.");
+  }
+
+  const iface = contract.interface;
+  const selector = iface.getFunction("issueCredential").selector;
+  const data = tx.data.toLowerCase();
+  const expectedTopic = ev.topics[1].toLowerCase();
+
+  // Validate decoded arguments against the actual issuance event.
+  function decodeCandidate(calldata) {
+    try {
+      const args = iface.decodeFunctionData(
+        "issueCredential",
+        calldata
+      );
+
+      const credentialID = args[0];
+
+      if (
+        hashID(credentialID).toLowerCase() === expectedTopic &&
+        args[1].toLowerCase() ===
+          ev.args.credentialHash.toLowerCase() &&
+        args[2].toLowerCase() ===
+          ev.args.holder.toLowerCase()
+      ) {
+        return credentialID;
+      }
+    } catch {
+      // Not a valid issuance calldata candidate.
+    }
+
+    return null;
+  }
+
+  // Direct transaction.
+  if (data.startsWith(selector)) {
+    const credentialID = decodeCandidate(data);
+    if (credentialID !== null) return credentialID;
+  }
+
+  // Wrapped transaction, including MetaMask EIP-7702.
+  const needle = selector.slice(2);
+
+  for (
+    let pos = data.indexOf(needle, 2);
+    pos !== -1;
+    pos = data.indexOf(needle, pos + 2)
+  ) {
+    if (pos % 2 !== 0) continue;
+
+    const credentialID = decodeCandidate(
+      "0x" + data.slice(pos)
+    );
+
+    if (credentialID !== null) return credentialID;
+  }
+
+  throw new Error(
+    `Could not recover credential ID from ${ev.transactionHash}`
+  );
+}
+
 /**
  * Every credential issued by this contract, newest first.
- * The ID is read from each issue transaction's input, because an indexed string
- * is stored in the event only as its hash.
- * @returns {Array<{id, holder, date, revoked}>}
+ * Supports direct and wrapped issuance transactions.
  */
 export async function listIssued() {
   const c = await getReadContract();
   const provider = c.runner.provider ?? c.runner;
+
   const [issued, revoked] = await Promise.all([
-    c.queryFilter(c.filters.CredentialIssued(), DEPLOY_BLOCK),
-    c.queryFilter(c.filters.CredentialRevoked(), DEPLOY_BLOCK),
+    c.queryFilter(
+      c.filters.CredentialIssued(),
+      DEPLOY_BLOCK
+    ),
+    c.queryFilter(
+      c.filters.CredentialRevoked(),
+      DEPLOY_BLOCK
+    ),
   ]);
-  const revokedTopics = new Set(revoked.map((e) => e.topics[1]));
-  const rows = await Promise.all(issued.map(async (ev) => {
-    const tx = await provider.getTransaction(ev.transactionHash);
-    const id = c.interface.parseTransaction({ data: tx.data }).args[0];
-    return { id, holder: ev.args.holder, date: Number(ev.args.issueDate), revoked: revokedTopics.has(ev.topics[1]) };
-  }));
+
+  const revokedTopics = new Set(
+    revoked.map((e) => e.topics[1])
+  );
+
+  const rows = await Promise.all(
+    issued.map(async (ev) => {
+      const tx = await provider.getTransaction(
+        ev.transactionHash
+      );
+
+      const id = recoverCredentialID(c, tx, ev);
+
+      return {
+        id,
+        holder: ev.args.holder,
+        date: Number(ev.args.issueDate),
+        revoked: revokedTopics.has(ev.topics[1]),
+      };
+    })
+  );
+
   return rows.reverse();
 }
