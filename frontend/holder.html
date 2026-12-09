@@ -12,12 +12,73 @@
 
   <main>
     <h1>My credential</h1>
-    <p class="lead">See your credential's status and download it to share with verifiers.</p>
+    <p class="lead">
+      View your credential's status, inspect its blockchain record,
+      and share it with verifiers.
+    </p>
 
-    <div class="card placeholder">
-      <!-- Member B: build this page here (logic goes in js/holder.js) (task 5.7). -->
-      <p>Coming soon: holder view and credential download.</p>
-    </div>
+    <section class="card">
+      <h2>Find a credential</h2>
+
+      <form id="lookupForm">
+        <label for="credentialID">Credential ID</label>
+        <input id="credentialID" required
+               placeholder="e.g. CRED-2026-001">
+
+        <div class="actions">
+          <button class="btn" id="lookupBtn" type="submit">
+            View credential
+          </button>
+        </div>
+      </form>
+
+      <div id="lookupMessage" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="recordCard" hidden>
+      <h2>Blockchain record</h2>
+
+      <div id="credentialStatus" aria-live="polite"></div>
+      <div id="ownershipResult" aria-live="polite"></div>
+
+      <dl class="details" id="recordDetails"></dl>
+
+      <h3>Credential history</h3>
+      <div id="historyResult"></div>
+    </section>
+
+    <section class="card">
+      <h2>Keep and share your credential</h2>
+
+      <p class="hint">
+        Academic data is stored off-chain. Import the original
+        credential JSON issued by your institution.
+        Your file is processed locally in your browser.
+      </p>
+
+      <label for="credentialFile">Credential JSON</label>
+      <input type="file" id="credentialFile"
+             accept=".json,application/json">
+
+      <div id="fileMessage" aria-live="polite"></div>
+
+      <div id="filePreview" hidden>
+        <h3>Credential data</h3>
+        <dl class="details" id="academicDetails"></dl>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="downloadBtn"
+                type="button" disabled>
+          Download credential JSON
+        </button>
+
+        <button class="btn secondary" id="clearBtn"
+                type="button">
+          Clear file
+        </button>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="js/holder.js"></script>

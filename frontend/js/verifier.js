@@ -1,35 +1,405 @@
-// frontend/js/verifier.js
-// ============================================================================
-// Member B – verifier page (tasks 5.5 verify, 5.6 history, 7.5 QR scanner)
-// Page: verifier.html
-// ============================================================================
-import { initLayout, el, showBanner } from "./layout.js";
-import { hashCredential } from "./hash.js";              // same hashing as the issue page
-import { recoverSigner } from "./signature.js";          // your task 5.3
-import { getDetails, getHistory } from "./registry.js";  // getDetails = your 5.2, getHistory = events
-import { getReadContract, txLink, addressLink, friendlyError } from "./wallet.js";
+import { initLayout } from "./layout.js";
+import { hashCredential, FIELD_ORDER } from "./hash.js";
+import { recoverSigner } from "./signature.js";
+import { getDetails, getHistory } from "./registry.js";
+import {
+    getReadContract,
+    txLink,
+    friendlyError
+} from "./wallet.js";
 import { INST_CODE } from "./config.js";
+import {
+    payVerificationFee,
+    getFee,
+    formatFee
+} from "./fee.js";
 
-const state = await initLayout("verify");
-// state.info.institution = the institution's address (to compare with recoverSigner)
+const $ = (id) => document.getElementById(id);
 
-// TODO 5.5 – verification form:
-//   1. Inputs: credential ID + the six fields, OR upload the credential .json file
-//      that the issue page downloads ({ credentialID, credential: {six fields}, ... }).
-//   2. presentedHash = hashCredential(credential, INST_CODE)
-//   3. const c = await getReadContract();
-//      const [exists, isActive, hashMatches, signatureValid] = await c.verifyCredential(id, presentedHash);
-//   4. Show the four checks separately (interface.md §10): Not found / Revoked / Tampered / Bad signature / Authentic.
-//   5. Off-chain signature check too: recoverSigner(storedHash, storedSignature) === state.info.institution
-//      (storedHash + storedSignature come from getDetails(id)).
-//
-// TODO 5.6 – history: const h = await getHistory(id);
-//   h.issued  -> { date, holder, issuer, credentialHash, tx }
-//   h.revoked -> { date, issuer, tx } or null
-//   Show as a timeline with links: txLink(h.issued.tx)
-//
-// Bonus 7.2 (Member A) – optional "Pay & verify" button:
-//   import { payVerificationFee, getFee, formatFee } from "./fee.js";
-//   const { tx } = await payVerificationFee(id);   // pays the exact fee, waits for confirmation
-//
-// TODO 7.5 – QR scanner: read the credential ID from a QR code and run the same verification.
+const form = $("verifyForm");
+const verifyBtn = $("verifyBtn");
+const historyBtn = $("historyBtn");
+const payBtn = $("payBtn");
+
+function showResult(id, message, type = "info") {
+    const element = $(id);
+    element.className = `result ${type}`;
+    element.textContent = message;
+}
+
+function clearResult(id) {
+    $(id).replaceChildren();
+    $(id).className = "";
+}
+
+function clearVerification() {
+    $("resultCard").hidden = true;
+    clearResult("verificationResult");
+    $("verificationChecks").replaceChildren();
+    $("cryptoDetails").replaceChildren();
+}
+
+function addCheck(label, passed) {
+    const item = document.createElement("li");
+
+    const icon = document.createElement("span");
+    icon.className = "icon";
+    icon.textContent = passed === null ? "—" : passed ? "✓" : "✗";
+
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = `${label}: ${
+        passed === null ? "Not applicable" :
+        passed ? "Passed" : "Failed"
+    }`;
+
+    if (passed === false) {
+        item.classList.add("failed");
+    }
+
+    item.append(icon, text);
+    $("verificationChecks").append(item);
+}
+
+function addDetail(container, label, value) {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+
+    dt.textContent = label;
+    dd.textContent = String(value);
+
+    container.append(dt, dd);
+}
+
+function addTransactionLink(container, hash) {
+    const link = document.createElement("a");
+
+    link.href = txLink(hash);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "View transaction on Etherscan";
+
+    container.append(link);
+}
+
+function readCredential() {
+    return Object.fromEntries(
+        FIELD_ORDER.map(field => [field, $(field).value])
+    );
+}
+
+function getCredentialID() {
+    const id = $("credentialID").value.trim();
+
+    if (!id) {
+        throw new Error("Enter a credential ID.");
+    }
+
+    return id;
+}
+
+// Import credential data locally without uploading it.
+$("credentialFile").addEventListener("change", async event => {
+    clearVerification();
+    clearResult("inputMessage");
+
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+        if (file.size > 1024 * 1024) {
+            throw new Error("Credential file is too large.");
+        }
+
+        const data = JSON.parse(await file.text());
+
+        if (
+            typeof data.credentialID !== "string" ||
+            !data.credentialID.trim() ||
+            !data.credential ||
+            typeof data.credential !== "object"
+        ) {
+            throw new Error("Invalid credential JSON format.");
+        }
+
+        for (const field of FIELD_ORDER) {
+            const value = data.credential[field];
+
+            if (
+                value === undefined ||
+                value === null ||
+                !["string", "number"].includes(typeof value)
+            ) {
+                throw new Error(`Missing or invalid field: ${field}`);
+            }
+        }
+
+        // Validate using the shared hashing rules.
+        hashCredential(data.credential, INST_CODE);
+
+        $("credentialID").value = data.credentialID;
+
+        for (const field of FIELD_ORDER) {
+            $(field).value = data.credential[field];
+        }
+
+        showResult(
+            "inputMessage",
+            "Credential JSON loaded successfully.",
+            "ok"
+        );
+    } catch (error) {
+        showResult("inputMessage", error.message, "error");
+    }
+});
+
+async function verifyCredential() {
+    clearVerification();
+    clearResult("inputMessage");
+
+    const id = getCredentialID();
+    const presentedHash = hashCredential(
+        readCredential(),
+        INST_CODE
+    );
+
+    const contract = await getReadContract();
+
+    const [
+        exists,
+        isActive,
+        hashMatches,
+        signatureValid
+    ] = await contract.verifyCredential(id, presentedHash);
+
+    let recoveredSigner = "Unavailable";
+    let institutionAddress = "Unavailable";
+    let storedHash = "Unavailable";
+    let offChainValid = null;
+
+    if (exists) {
+        const details = await getDetails(id);
+
+        storedHash = details.credentialHash;
+        institutionAddress = await contract.institutionAddress();
+
+        try {
+            recoveredSigner = recoverSigner(
+                storedHash,
+                details.signature
+            );
+
+            offChainValid =
+                recoveredSigner.toLowerCase() ===
+                institutionAddress.toLowerCase();
+        } catch {
+            offChainValid = false;
+        }
+    }
+
+    let decision;
+
+    if (!exists) {
+        decision = "Not found";
+    } else if (!isActive) {
+        decision = "Revoked";
+    } else if (!hashMatches) {
+        decision = "Tampered";
+    } else if (!signatureValid || !offChainValid) {
+        decision = "Bad signature";
+    } else {
+        decision = "Authentic";
+    }
+
+    $("resultCard").hidden = false;
+
+    showResult(
+        "verificationResult",
+        decision,
+        decision === "Authentic" ? "ok" : "error"
+    );
+
+    addCheck("Credential exists", exists);
+    addCheck("Credential is active", exists ? isActive : null);
+    addCheck("Credential hash matches", exists ? hashMatches : null);
+    addCheck("On-chain signature", exists ? signatureValid : null);
+    addCheck("Off-chain signature", offChainValid);
+
+    const details = $("cryptoDetails");
+
+    addDetail(details, "Credential ID", id);
+    addDetail(details, "Presented hash", presentedHash);
+    addDetail(details, "Stored hash", storedHash);
+    addDetail(details, "Institution", institutionAddress);
+    addDetail(details, "Recovered signer", recoveredSigner);
+
+    $("historyID").value = id;
+
+    return decision;
+}
+
+form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    verifyBtn.disabled = true;
+    payBtn.disabled = true;
+
+    try {
+        showResult("inputMessage", "Verifying credential...");
+        await verifyCredential();
+    } catch (error) {
+        clearVerification();
+        showResult("inputMessage", friendlyError(error), "error");
+    } finally {
+        verifyBtn.disabled = false;
+        payBtn.disabled = !feeAvailable;
+    }
+});
+
+form.addEventListener("input", clearVerification);
+
+form.addEventListener("reset", () => {
+    clearVerification();
+    clearResult("inputMessage");
+    clearResult("feeResult");
+    $("credentialFile").value = "";
+});
+
+// Reconstruct credential history from blockchain events.
+async function displayHistory() {
+    const id = $("historyID").value.trim();
+
+    if (!id) {
+        throw new Error("Enter a credential ID.");
+    }
+
+    const history = await getHistory(id);
+    const container = $("historyResult");
+
+    container.replaceChildren();
+    container.className = "result info";
+
+    if (!history.issued) {
+        container.textContent = "No issuance record found.";
+        return;
+    }
+
+    function renderEvent(title, event) {
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+
+        const details = document.createElement("dl");
+        details.className = "details";
+
+        addDetail(
+            details,
+            "Date",
+            new Date(event.date * 1000).toLocaleString()
+        );
+
+        addDetail(details, "Issuer", event.issuer);
+
+        if (event.holder) {
+            addDetail(details, "Holder", event.holder);
+        }
+
+        if (event.credentialHash) {
+            addDetail(details, "Hash", event.credentialHash);
+        }
+
+        container.append(heading, details);
+        addTransactionLink(container, event.tx);
+    }
+
+    renderEvent("1. Credential issued", history.issued);
+
+    if (history.revoked) {
+        renderEvent("2. Credential revoked", history.revoked);
+    } else {
+        const status = document.createElement("p");
+        status.textContent = "No revocation event recorded.";
+        container.append(status);
+    }
+}
+
+historyBtn.addEventListener("click", async () => {
+    historyBtn.disabled = true;
+
+    try {
+        showResult("historyResult", "Loading blockchain history...");
+        await displayHistory();
+    } catch (error) {
+        showResult("historyResult", friendlyError(error), "error");
+    } finally {
+        historyBtn.disabled = false;
+    }
+});
+
+// Optional paid verification request.
+let feeAvailable = false;
+
+async function loadFee() {
+    try {
+        const fee = await getFee();
+
+        $("feeAmount").textContent =
+            `Verification fee: ${formatFee(fee)}`;
+
+        feeAvailable = true;
+        payBtn.disabled = false;
+    } catch {
+        feeAvailable = false;
+        payBtn.disabled = true;
+    }
+}
+
+payBtn.addEventListener("click", async () => {
+    if (!form.reportValidity()) return;
+
+    payBtn.disabled = true;
+    verifyBtn.disabled = true;
+
+    let paymentConfirmed = false;
+
+    try {
+        const id = getCredentialID();
+
+        // Validate data before requesting payment.
+        hashCredential(readCredential(), INST_CODE);
+
+        const fee = await getFee();
+
+        if (!window.confirm(
+            `Record a paid verification request for ${id}?\n` +
+            `Fee: ${formatFee(fee)} plus network gas.`
+        )) return;
+
+        showResult("feeResult", "Waiting for payment confirmation...");
+
+        const { tx } = await payVerificationFee(id);
+
+        paymentConfirmed = true;
+
+        showResult("feeResult", "Payment confirmed.", "ok");
+        addTransactionLink($("feeResult"), tx.hash);
+
+        await verifyCredential();
+    } catch (error) {
+        if (paymentConfirmed) {
+            showResult(
+                "inputMessage",
+                "Payment confirmed, but verification failed: " +
+                friendlyError(error),
+                "error"
+            );
+        } else {
+            showResult("feeResult", friendlyError(error), "error");
+        }
+    } finally {
+        payBtn.disabled = !feeAvailable;
+        verifyBtn.disabled = false;
+    }
+});
+
+await initLayout("verify");
+await loadFee();
