@@ -12,12 +12,113 @@
 
   <main>
     <h1>Verify a credential</h1>
-    <p class="lead">Enter a credential ID and the credential data to check it against the blockchain.</p>
+    <p class="lead">
+      Independently verify the authenticity, integrity,
+      and validity of an academic credential.
+    </p>
 
-    <div class="card placeholder">
-      <!-- Member B: build this page here (logic goes in js/verifier.js) (tasks 5.5 and 5.6). -->
-      <p>Coming soon: verification form and credential history.</p>
-    </div>
+    <section class="card">
+      <h2>Credential data</h2>
+
+      <label for="credentialFile">Upload credential JSON</label>
+      <input type="file" id="credentialFile"
+             accept=".json,application/json">
+      <p class="hint">
+        Upload a shared credential or enter its details manually.
+        Academic data is processed locally.
+      </p>
+
+      <form id="verifyForm">
+        <label for="credentialID">Credential ID</label>
+        <input id="credentialID" required>
+
+        <div class="row">
+          <div>
+            <label for="studentName">Student name</label>
+            <input id="studentName" required>
+          </div>
+          <div>
+            <label for="studentID">Student ID</label>
+            <input id="studentID" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="degree">Degree</label>
+            <input id="degree" required>
+          </div>
+          <div>
+            <label for="program">Academic program</label>
+            <input id="program" required>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="graduationDate">Graduation date</label>
+            <input type="date" id="graduationDate" required>
+          </div>
+          <div>
+            <label for="gpa">GPA</label>
+            <input type="number" id="gpa"
+                   min="0" max="4" step="0.01" required>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="verifyBtn" type="submit">
+            Verify credential
+          </button>
+          <button class="btn secondary" type="reset">
+            Clear
+          </button>
+        </div>
+      </form>
+
+      <div id="inputMessage" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="resultCard" hidden>
+      <h2>Verification result</h2>
+      <div id="verificationResult" aria-live="polite"></div>
+      <ul class="steps" id="verificationChecks"></ul>
+
+      <h3>Cryptographic evidence</h3>
+      <dl class="details" id="cryptoDetails"></dl>
+    </section>
+
+    <section class="card">
+      <h2>Credential history</h2>
+      <p class="hint">
+        Retrieve issuance and revocation events from the blockchain.
+      </p>
+
+      <label for="historyID">Credential ID</label>
+      <div class="inline">
+        <input id="historyID">
+        <button class="btn" id="historyBtn" type="button">
+          View history
+        </button>
+      </div>
+
+      <div id="historyResult" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>Paid verification request</h2>
+      <p class="hint">
+        Optionally record a paid verification request on-chain.
+        Standard read-only verification remains free.
+      </p>
+      <p id="feeAmount">Verification fee: unavailable</p>
+
+      <button class="btn" id="payBtn" type="button" disabled>
+        Pay &amp; verify
+      </button>
+
+      <div id="feeResult" aria-live="polite"></div>
+    </section>
   </main>
 
   <script type="module" src="js/verifier.js"></script>
